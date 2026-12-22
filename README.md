@@ -2,7 +2,7 @@
 
 アニメ作画風の2Dエフェクト(爆発・炎・水・雷・斬撃など)を、ブラウザの計算だけで無限に生成する道具です。動画生成AIや画像素材は使っていません。
 
-**[ブラウザで開く](https://852wa.github.io/koukaniFX/)** ・ **[サンプル動画(63秒)](https://852wa.github.io/koukaniFX/media/demo.mp4)**
+**[ブラウザで開く](https://852wa.github.io/koukaniFX/)** ・ **[サンプル動画(70秒)](https://852wa.github.io/koukaniFX/media/demo.mp4)**
 
 ![koukaniFXで配色を試している様子](media/preview.gif)
 

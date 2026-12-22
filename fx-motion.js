@@ -71,7 +71,7 @@
     const ev = loop ? [] : E.ev ? [...F.ev, E.ev] : F.ev;
     return { strand, ev, kind, end: 1 - ss(.82, 1, t), all: (n, fn, jit) => { for (let i = 0; i < n; i++) { const s = strand(i, n, jit); if (s.q >= 0) fn(s, i); } } };
   };
-  const trail = (s, len, m = 10) => seq(m, u => s.pos(s.q - len * (1 - u)));
+  const trail = (s, len, m = 10) => { len = Math.min(len, s.q); return seq(m, u => s.pos(s.q - len * (1 - u))); }; // 出始めは尾を短くして、端が切れないようにする
   const dirOf = s => { const a = s.pos(s.q - .03), b = s.pos(s.q + .01); return Math.atan2(b[1] - a[1], b[0] - a[0]); };
   const NEST = [[2.1, 3], [1.45, 2], [.9, 1], [.42, 0]];
   const env = q => out(q * 6 + .05, 2) * (1 - ss(.74, 1, q)); // 出てから消えるまでの太さ
@@ -146,7 +146,8 @@
     A.all(10 + P.dens * 12 | 0, s => { const [x, y] = s.pos(s.q), z = .045 * sin(PI * s.q); L.star(x, y, z * 1.5, 7, key + s.i, C[1], R, .5); L.star(x, y, z * .8, 7, key + s.i, C[0], R, .5); });
   });
   // なめらかな帯: 頭が太く、尾が細い
-  const ribbon = (L, C, s, len, w, cut, wave = 0, nest = NEST) => { const p = trail(s, len, 26), q = wave ? p.map((v, j) => { const u = j / 26, b = u * 9 - s.q * 14 + s.i; return [v[0] + cos(b) * wave * (1 - u * .5), v[1] + sin(b) * wave * .5]; }) : p; for (const [m, c] of nest) L.rib(q, u => w * m * Math.pow(u, .8) * Math.pow(1.001 - u, .3) * 1.5, C[c], { cut: c > 1 ? cut : cut * .7, seed: s.i + c * .1 }); };
+  const ribbon = (L, C, s, len, w, cut, wave = 0, nest = NEST) => { const p = trail(s, len, 26); let L0 = 0; for (let i = 1; i < 27; i++) L0 += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); w *= Math.min(1, L0 / (w * 13 + .001)); const q = // 短い帯は細くして、管に見えないようにする
+      wave ? p.map((v, j) => { const u = j / 26, b = u * 9 - s.q * 14 + s.i; return [v[0] + cos(b) * wave * (1 - u * .5), v[1] + sin(b) * wave * .5]; }) : p; for (const [m, c] of nest) L.rib(q, u => w * m * Math.pow(u, .9) * Math.pow(1.001 - u, .55) * 1.95, C[c], { cut: c > 1 ? cut : cut * .7, seed: s.i + c * .1 }); };
   add('beam', 'clash cut ring zigzag split point geyser', 'fork orbit twin petal pulse recoil', 'fade part again', (t, K, P, R, C, f, A) => {
     const L = K.sharp(), key = f >> 1; flash(L, A, t, C, R, f, .7);
     A.all(6 + P.dens * 7 | 0, s => { const k = env(s.q), w = (.032 + P.power * .04) * s.s * k; const p = trail(s, .5, 34); for (const [m, c] of NEST) L.rib(p, u => w * m * (.55 + .45 * u) * (.86 + .3 * R(Math.round(u * 34), 50 + key + s.i)) * Math.min(1, u * 9), C[c], { cut: ss(.7, 1, s.q) * (c > 1 ? .7 : .4), seed: key }); const h = s.pos(s.q); for (const [m, c] of NEST) L.star(h[0], h[1], w * 1.7 * m, 10, 30 + key * 4 + s.i, C[c], R, .6); });
