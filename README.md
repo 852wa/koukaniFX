@@ -10,10 +10,11 @@
 
 ## できること
 
-- **20種・84の動き**: 爆発、炎、水しぶき、雷、閃光、斬撃、煙、溜め→解放、火柱、ビーム、竜巻、地割れ、花火、氷結、帯電、飛沫、ダッシュ煙、集中線、キラキラ、魔法陣
+- **20種・4,480通りの動き**: 爆発、炎、水しぶき、雷、閃光、斬撃、煙、溜め→解放、火柱、ビーム、竜巻、地割れ、花火、氷結、帯電、飛沫、ダッシュ煙、集中線、キラキラ、魔法陣
 - **ガチャ**: 8枚の候補から選び、「近い案」で育てる。「種類を混ぜる」で違うFXを並べる
 - **配色**: 多色15組と、白黒・反転・グリーンバックなどの2色10組。1色ずつの変更も可能
-- **動き**: コマ打ち(1・2・3コマ、ツメ)、時間の流れ、連発、ねじれ、回転、インパクトフレーム
+- **動きの組み立て**: 出方(空から落ちて着弾、跳ねながら進む…)×軌道(渦を巻く、昇って傘に開く…)×結末(吸い込まれる、崩れ落ちる…)を選ぶ。FXごとに出方16×軌道14の224通りがあり、結末7種と定番の型も選べる
+- **時間と変形**: コマ打ち(1・2・3コマ、ツメ)、時間の流れ、連発、ねじれ、回転、インパクトフレーム
 - **書き出し**: 透過PNG連番(最大1920×1080、24fps)のZIP(After Effectsへの読み込みスクリプト付き)、スプライトシート
 - **レシピ**: 設定を文字列でコピーし、同じ絵をいつでも再現
 
@@ -28,6 +29,7 @@ WebGL2が動くブラウザが必要です。処理はすべて手元のブラ�
 | `fx-core.js` | WebGL2の描画エンジン。塗り分け、輪郭、2色化、発光 |
 | `fx-lib.js` | 基本の8種、配色、時間と変形、ガチャ |
 | `fx-more.js` | 追加の12種。`FXLib.add()` で新しいFXを足せます |
+| `fx-motion.js` | 動きの組み立て。出方16・軌道14・結末7の運動と、FXごとの描き方 |
 | `app.js` | 操作画面と書き出し |
 
 ## ライセンス
@@ -38,4 +40,4 @@ WebGL2が動くブラウザが必要です。処理はすべて手元のブラ�
 
 ## English
 
-koukaniFX generates cel-style 2D anime effects procedurally in the browser: 20 effects, 84 motion variants, two-tone palettes, and transparent PNG sequence export. No generative AI video, no image assets. Code is Apache-2.0; anything you export is yours to use freely.
+koukaniFX generates cel-style 2D anime effects procedurally in the browser: 20 effects, 4,480 composed motions, two-tone palettes, and transparent PNG sequence export. No generative AI video, no image assets. Code is Apache-2.0; anything you export is yours to use freely.

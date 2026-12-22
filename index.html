@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>koukaniFX</title>
-<meta name="description" content="アニメ作画風の2DFXを、ブラウザの計算だけで無限に生成する道具。20種・84の動き、白黒やグリーンバックの2色配色、透過PNG連番の書き出しに対応。">
+<meta name="description" content="アニメ作画風の2DFXを、ブラウザの計算だけで無限に生成する道具。20種・4,480通りの動き、白黒やグリーンバックの2色配色、透過PNG連番の書き出しに対応。">
 <meta property="og:title" content="koukaniFX"><meta property="og:description" content="アニメ作画風の2DFXをブラウザで無限に生成。動画生成AIは使っていません。">
 <meta property="og:type" content="website"><meta property="og:url" content="https://852wa.github.io/koukaniFX/"><meta property="og:image" content="https://852wa.github.io/koukaniFX/media/cover.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="media/icon.svg">
@@ -71,6 +71,7 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
   <div><div class="row"><button class="hot" id="roll">ガチャを回す</button><button id="near">近い案を出す</button><button id="mixb">種類を混ぜる</button></div>
     <div class="row" style="margin-top:8px"><button id="undo" disabled>戻す</button><button id="reset">初期値</button><button id="keep">残す</button></div><label class="f">ガチャの幅<select id="wild"><option value="0">おとなしめ</option><option value="1">ふつう</option><option value="2">大胆</option></select></label><div id="favs" style="margin-top:8px"></div></div>
   <div><h2>動き</h2><label class="f">動きの型<select id="mv"></select></label>
+      <div id="moF" hidden><label class="f">出方<select id="mo0"></select></label><label class="f">軌道<select id="mo1"></select></label><label class="f">結末<select id="mo2"></select></label></div>
       <label class="f">時間の流れ<select id="tm"></select></label>
       <label class="f">連発<select id="multi"><option value="1">1つ</option><option value="2">2つ</option><option value="3">3つ</option><option value="4">4つ</option></select></label><div id="sls2" style="margin-top:6px"></div></div>
   <div><h2>形と勢い</h2><div id="sls"></div></div>
@@ -91,5 +92,6 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
   <p>書き出した画像は、商用も含めて自由に使えます。クレジットも不要です。<br><a href="https://github.com/852wa/koukaniFX">GitHub(Apache License 2.0)</a></p>
 </section>
 </main>
-<script src="fx-core.js"></script><script src="fx-lib.js"></script><script src="fx-more.js"></script><script src="app.js"></script>
+<script src="fx-core.js"></script><script src="fx-lib.js"></script><script src="fx-more.js"></script>
+<script src="fx-motion.js"></script><script src="app.js"></script>
 </body></html>

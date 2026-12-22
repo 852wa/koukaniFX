@@ -235,15 +235,16 @@ const FXLib = (() => {
     const T = TYPES[rc.type], loop = !!T.loop, f = hold(frame, rc.step, rc.dur, loop), t0 = f / (loop ? rc.dur : Math.max(1, rc.dur - 1)), tm = loop ? 0 : rc.tm || 0, t = warp(t0, tm);
     // 2色のときは配色を 1(描画色) と 0(背景) に置き換え、最後に実際の色を当てる
     const ink = rc.ink || 2, pal = rc.duo ? [0, 1, 2, 3, 9, 1, 2, 3].map(i => i < ink ? [1, 1, 1] : [0, 0, 0]) : tones(rc.pal, rc.tones).map(FXCore.rgb);
-    const layers = [], n = rc.multi || 1, V = Math.min(rc.mv || 0, (T.mv?.length || 1) - 1);
-    if (n < 2) FX[rc.type](t, kit(rc, layers, { t, loop }), rc.p, (i, k) => hash(rc.seed, i, k), pal, f, V);
+    const layers = [], n = rc.multi || 1, V = Math.min(rc.mv || 0, (T.mv?.length || 1) - 1), M = rc.mo ? FXLib.motion : null;
+    const play = (c, q, K, R, g) => M ? M.draw(rc.type, rc.mo.map((v, k) => k < 2 ? v + c : v), q, K, rc.p, R, pal, g, loop) : FX[rc.type](q, K, rc.p, R, pal, g, rc.v > 1 ? (V + c) % T.mv.length : V); // 連発は1つごとに違う動きにする
+    if (n < 2) play(0, t, kit(rc, layers, { t, loop }), (i, k) => hash(rc.seed, i, k), f);
     else for (let c = 0; c < n; c++) { // 連発: 位置・大きさ・時間をずらして重ねる
       const h = k => hash(rc.seed, c, 900 + k), d = loop ? 0 : c * .32 / (n - 1), q = loop ? (t + h(1)) % 1 : tm === 3 ? cl(t * (1.32) - d) : cl((t - d) / .68); if (!loop && t < d) continue;
-      FX[rc.type](q, kit(rc, layers, { t: q, loop, s: mix(.5, .72, h(2)), ox: ((c + .5) / n - .5) * 1.5 * (c % 2 ? -1 : 1) * (n > 2 ? 1 : .8) + (h(3) - .5) * .25, oy: (h(4) - .5) * .55 }), rc.p, (i, k) => hash(rc.seed + c * 131, i, k), pal, f + c * 2, V);
+      play(c, q, kit(rc, layers, { t: q, loop, s: mix(.5, .72, h(2)), ox: ((c + .5) / n - .5) * 1.5 * (c % 2 ? -1 : 1) * (n > 2 ? 1 : .8) + (h(3) - .5) * .25, oy: (h(4) - .5) * .55 }), (i, k) => hash(rc.seed + c * 131, i, k), f + c * 2);
     }
     let impact = 0, shake = [0, 0];
     if (rc.impact && !loop) {
-      const goal = T.at || .02; let at = 0; while (at < rc.dur - 1 && (tm === 3 ? warp(at / (rc.dur - 1), 3) > goal + .12 : warp(at / (rc.dur - 1), tm) < goal)) at++;
+      const goal = M ? M.hit(rc.type, rc.mo) : T.at || .02; let at = 0; while (at < rc.dur - 1 && (tm === 3 ? warp(at / (rc.dur - 1), 3) > goal + .12 : warp(at / (rc.dur - 1), tm) < goal)) at++;
       const d = frame - at;
       if (d >= 0 && d < 4) impact = d < 2 ? 1 : 2;
       if (d >= 4 && d < 14) { const s = .02 * (1 - (d - 4) / 10); shake = [(hash(rc.seed, f, 800) - .5) * s, (hash(rc.seed, f, 801) - .5) * s * 1.6]; }
@@ -252,9 +253,9 @@ const FXLib = (() => {
   }
 
   const KEYS = ['size', 'grain', 'power', 'dens', 'snap', 'erode', 'rough', 'line', 'glow', 'angle', 'stretch', 'twist', 'spin', 'lift'];
-  const preset = type => { const T = TYPES[type]; return { v: 1, type, seed: T.seed, mv: 0, tm: 0, multi: 1, step: 0, dur: T.dur, tones: 4, impact: false, palName: T.pals[0], pal: PALS[T.pals[0]].slice(), duo: null, ink: 2, fill: true, p: { ...T.p } }; };
+  const preset = type => { const T = TYPES[type]; return { v: 2, type, seed: T.seed, mo: null, mv: 0, tm: 0, multi: 1, step: 0, dur: T.dur, tones: 4, impact: false, palName: T.pals[0], pal: PALS[T.pals[0]].slice(), duo: null, ink: 2, fill: true, p: { ...T.p } }; };
   // amt < 1: 今の絵の近くで少し変える。amt >= 1: 種類の基準から引き直す。wild 0〜2: ばらつきの幅
-  function vary(rc, amt, newPal, wild = 1) {
+  function vary(rc, amt, newPal, wild = 1, mo = null) {
     const T = TYPES[rc.type], n = structuredClone(rc), rnd = Math.random, fresh = amt >= 1, pick = a => a[rnd() * a.length | 0], tri = () => rnd() + rnd() - 1; n.seed = 1 + rnd() * 99998 | 0;
     const amp = fresh ? [.6, 1, 1.5][wild] : amt, odds = [.0, .3, .65][wild];
     for (const k of KEYS) {
@@ -262,8 +263,10 @@ const FXLib = (() => {
       const w = { size: .16, line: .14, angle: rc.type === 'slash' ? .5 : rc.type === 'hit' ? 1 : wild > 1 && T.free ? 1 : .035, glow: .15, rough: .24 }[k] ?? .42; let v = (fresh ? T.p[k] : rc.p[k]) + tri() * w * amp; if ((k === 'line' || k === 'glow') && !T.p[k]) v = rc.p[k]; n.p[k] = +cl(v, k === 'angle' ? -1 : 0, 1).toFixed(3);
     }
     if (fresh) {
-      n.mv = rnd() < [.35, .75, .9][wild] ? rnd() * T.mv.length | 0 : 0; n.tm = !T.loop && rnd() < odds * .6 ? pick([1, 2, 3, 4, 5]) : 0; n.multi = !T.solo && rnd() < odds * .5 ? pick([2, 3, 3, 4]) : 1;
-      n.dur = T.loop ? T.dur : Math.round(T.dur * (1 + tri() * [.1, .3, .55][wild]));
+      // 動きの違いは型の組み合わせで出す。連発・回転・逆再生は同じ絵の使い回しに見えるので引かない
+      n.v = 2; n.multi = 1; n.p.spin = 0; n.tm = !T.loop && rnd() < odds * .4 ? pick([1, 2]) : 0;
+      if (mo || rnd() < .95) { n.mo = mo || FXLib.motion.pick(rc.type, 1)[0]; n.mv = 0; } else { n.mo = null; n.mv = rnd() * T.mv.length | 0; }
+      n.dur = T.loop ? n.mo ? Math.max(36, T.dur) : T.dur : Math.round((n.mo ? Math.max(30, T.dur * 1.15) : T.dur) * (1 + tri() * [.1, .25, .45][wild]));
     }
     if (newPal && !rc.duo) { n.palName = wild > 1 ? pick(Object.keys(PALS)) : T.pals[rnd() * rnd() * T.pals.length | 0]; n.pal = PALS[n.palName].slice(); }
     return n;

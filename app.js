@@ -13,7 +13,7 @@
   // 外から来たレシピは型と範囲を整えてから使う
   const clean = o => {
     if (!o || !Object.hasOwn(L.TYPES, o.type)) return null; const d = L.preset(o.type), n = (v, a, b, f) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : f;
-    const r = { ...d, seed: Math.round(n(o.seed, 1, 99999, d.seed)), step: Math.round(n(o.step, 0, 3, 0)), dur: Math.round(n(o.dur, 8, 96, d.dur)), tones: Math.round(n(o.tones, 2, 4, 4)), impact: !!o.impact, mv: Math.round(n(o.mv, 0, L.TYPES[o.type].mv.length - 1, 0)), tm: Math.round(n(o.tm, 0, L.TM.length - 1, 0)), multi: Math.round(n(o.multi, 1, 4, 1)), ink: Math.round(n(o.ink, 1, 3, 2)), fill: o.fill !== false, duo: o.duo && hex(o.duo.fg) && hex(o.duo.bg) ? { fg: o.duo.fg, bg: o.duo.bg } : null };
+    const r = { ...d, seed: Math.round(n(o.seed, 1, 99999, d.seed)), step: Math.round(n(o.step, 0, 3, 0)), dur: Math.round(n(o.dur, 8, 96, d.dur)), tones: Math.round(n(o.tones, 2, 4, 4)), impact: !!o.impact, mv: Math.round(n(o.mv, 0, L.TYPES[o.type].mv.length - 1, 0)), tm: Math.round(n(o.tm, 0, L.TM.length - 1, 0)), multi: Math.round(n(o.multi, 1, 4, 1)), ink: Math.round(n(o.ink, 1, 3, 2)), v: +o.v > 1 ? 2 : 1, mo: Array.isArray(o.mo) && o.mo.length === 3 ? L.motion.size(o.type).map((m, k) => Math.round(n(o.mo[k], 0, m - 1, 0))) : null, fill: o.fill !== false, duo: o.duo && hex(o.duo.fg) && hex(o.duo.bg) ? { fg: o.duo.fg, bg: o.duo.bg } : null };
     if (Object.hasOwn(L.PALS, o.palName)) r.palName = o.palName;
     if (Array.isArray(o.pal) && o.pal.length === 8 && o.pal.every(c => /^#[0-9a-f]{6}$/i.test(c))) r.pal = o.pal.slice();
     r.p = { ...d.p }; for (const k of L.KEYS) r.p[k] = n(o.p?.[k], signed(k) ? -1 : 0, 1, d.p[k]); return r;
@@ -41,14 +41,16 @@
     for (const b of $('bgs').children) b.setAttribute('aria-pressed', +b.dataset.b === bg);
     const d = rc.duo; $('left').style.setProperty('--stage', d ? d.bg : BGS[bg][1]); $('left').style.setProperty('--son', d ? '#888888' : BGS[bg][2]);
     $('bgs').hidden = $('chips').hidden = $('tonesF').hidden = !!d; $('duo').hidden = !d; if (d) { $('fg').value = d.fg; $('paper').value = d.bg; $('ink').value = rc.ink; $('fill').checked = rc.fill; }
-    const T = L.TYPES[rc.type]; if ($('mv').dataset.t !== rc.type) { $('mv').dataset.t = rc.type; $('mv').innerHTML = T.mv.map((n, i) => `<option value="${i}">${n}</option>`).join(''); } $('mv').value = rc.mv; $('tm').value = rc.tm; $('tm').disabled = !!T.loop; $('multi').value = rc.multi; $('wild').value = wild; $('p-lift').disabled = !!T.loop;
+    const T = L.TYPES[rc.type]; if ($('mv').dataset.t !== rc.type) { $('mv').dataset.t = rc.type; $('mv').innerHTML = `<option value="mo">組み合わせる(${L.motion.count(rc.type)}通り)</option><optgroup label="定番">${T.mv.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</optgroup>`; L.motion.names(rc.type).forEach((a, k) => { $('mo' + k).innerHTML = a.map((n, i) => `<option value="${i}">${n}</option>`).join(''); }); } $('mv').value = rc.mo ? 'mo' : rc.mv; $('moF').hidden = !rc.mo; if (rc.mo) rc.mo.forEach((v, k) => $('mo' + k).value = v); $('tm').value = rc.tm; $('tm').disabled = !!T.loop; $('multi').value = rc.multi; $('wild').value = wild; $('p-lift').disabled = !!T.loop;
     for (const k of L.KEYS) { $('p-' + k).value = Math.round(rc.p[k] * 100); $('o-' + k).textContent = k === 'angle' ? Math.round(rc.p[k] * 180) + '°' : Math.round(rc.p[k] * 100); }
     $('step').value = rc.step; $('dur').value = rc.dur; $('tones').value = rc.tones; $('seed').value = rc.seed; $('impact').checked = rc.impact; $('impact').disabled = !!L.TYPES[rc.type].loop;
     $('pal').value = d ? Object.keys(L.DUOS).find(k => L.DUOS[k][0] === d.fg && L.DUOS[k][1] === d.bg) || '@duo' : L.PALS[rc.palName]?.every((c, i) => c === rc.pal[i]) ? rc.palName : ''; rc.pal.forEach((c, i) => $('c-' + i).value = c);
     $('rec').value = JSON.stringify(rc); $('undo').disabled = !undo.length; sheet(); dirty = true; save();
   };
   const push = () => { undo.push({ rc: structuredClone(rc), vars }); if (undo.length > 60) undo.shift(); };
-  const spread = (amt, pal) => { vars = Array.from({ length: 8 }, () => L.vary(rc, amt, pal, wild)); vstamp = []; };
+  const spread = (amt, pal) => { const ms = L.motion.pick(rc.type, 8); vars = ms.map((m, i) => L.vary(rc, amt, pal, wild, m));
+    if (amt < 1 && rc.mo) vars.forEach((v, i) => { v.mo = rc.mo.slice(); if (i > 2) v.mo[i % 3] = ms[i][i % 3]; }); // 近い案: 3枚は同じ動き、残りは1か所だけ変える
+    vstamp = []; };
   // 種類の違う8案。2色で作業中なら、その2色のまま混ぜる
   const mixAll = () => { const ks = Object.keys(L.TYPES).sort(() => Math.random() - .5); vars = ks.slice(0, 8).map(k => L.vary({ ...L.preset(k), duo: rc.duo, ink: rc.ink, fill: rc.fill, step: rc.step }, 1, true, wild)); vstamp = []; };
   let vstamp = [], turn = 0;
@@ -68,7 +70,9 @@
   for (const k of L.KEYS) edit($('p-' + k), el => rc.p[k] = el.value / 100);
   CHIP.forEach((_, i) => edit($('c-' + i), el => rc.pal[i] = el.value));
   const num = (id, a, b) => $(id).addEventListener('change', e => { const v = Math.round(+e.target.value); if (Number.isFinite(v)) { push(); rc[id] = Math.min(b, Math.max(a, v)); } sync(); });
-  num('dur', 8, 96); num('seed', 1, 99999); num('step', 0, 3); num('tones', 2, 4); num('mv', 0, 9); num('tm', 0, 9); num('multi', 1, 4); num('ink', 1, 3);
+  num('dur', 8, 96); num('seed', 1, 99999); num('step', 0, 3); num('tones', 2, 4); num('tm', 0, 9); num('multi', 1, 4); num('ink', 1, 3);
+  $('mv').onchange = e => { push(); const v = e.target.value; if (v === 'mo') { rc.mo = L.motion.pick(rc.type, 1)[0]; rc.dur = Math.max(rc.dur, L.TYPES[rc.type].loop ? 36 : 30); } else { rc.mo = null; rc.mv = +v; } sync(); };
+  [0, 1, 2].forEach(k => { $('mo' + k).onchange = e => { push(); rc.mo[k] = +e.target.value; clock = 0; sync(); }; });
   for (const id of ['mv', 'tm', 'multi']) $(id).addEventListener('change', () => { clock = 0; });
   const duoVars = () => { vars = vars.map(v => ({ ...v, duo: rc.duo, ink: rc.ink })); vstamp = []; }; // 候補8枚にも同じ2色を当てる
   edit($('fg'), el => { rc.duo = { ...rc.duo, fg: el.value }; duoVars(); }); edit($('paper'), el => { rc.duo = { ...rc.duo, bg: el.value }; duoVars(); });
