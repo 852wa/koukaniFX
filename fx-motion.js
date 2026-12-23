@@ -193,10 +193,12 @@
 
   // 組み合わせの番号 (出方, 軌道, 結末) を名前に直して描く
   const at = (type, mo) => mo.map((v, k) => POOL[type][k][((v | 0) % POOL[type][k].length + POOL[type][k].length) % POOL[type][k].length]);
+  const REG = {}, NAMES = {};
   FXLib.motion = {
-    draw(type, mo, t, K, P, R, C, f, loop) { DRAW[type](t, K, P, R, C, f, plan(at(type, mo), t, P, R, loop, { slash: .75, beam: .7, bolt: .5, hit: .3 }[type], Object.keys(DRAW).indexOf(type) + mo[0] * 1.7)); },
+    reg(type, names, fn) { POOL[type] = NAMES[type] = names; REG[type] = fn; }, // 独自の組み合わせを持つFX(場面転換)
+    draw(type, mo, t, K, P, R, C, f, loop) { if (REG[type]) REG[type](mo, t, K, P, R, C, f); else DRAW[type](t, K, P, R, C, f, plan(at(type, mo), t, P, R, loop, { slash: .75, beam: .7, bolt: .5, hit: .3 }[type], Object.keys(DRAW).indexOf(type) + mo[0] * 1.7)); },
     hit(type, mo) { const e = FORM[at(type, mo)[0]].ev; return e.reduce((a, b) => b[3] > a[3] ? b : a, [0, 0, .02, 0])[2] + .02; }, // 一番強く光る時刻
-    names: type => [FORM, MOVE, END].map((O, k) => POOL[type][k].map(n => O[n].name)),
+    names: type => NAMES[type] || [FORM, MOVE, END].map((O, k) => POOL[type][k].map(n => O[n].name)),
     size: type => POOL[type].map(a => a.length),
     count: type => POOL[type][0].length * POOL[type][1].length, // 結末は差が小さいので数えない
     // n個の候補を、出方と軌道ができるだけ重ならないように選ぶ

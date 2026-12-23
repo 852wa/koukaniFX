@@ -11,17 +11,19 @@
   const vtx = $('view').getContext('2d');
 
   // 外から来たレシピは型と範囲を整えてから使う
+  const isTr = t => !!L.TYPES[t].tr; // 場面転換かどうか
   const clean = o => {
     if (!o || !Object.hasOwn(L.TYPES, o.type)) return null; const d = L.preset(o.type), n = (v, a, b, f) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : f;
     const r = { ...d, seed: Math.round(n(o.seed, 1, 99999, d.seed)), step: Math.round(n(o.step, 0, 3, 0)), dur: Math.round(n(o.dur, 8, 96, d.dur)), tones: Math.round(n(o.tones, 2, 4, 4)), impact: !!o.impact, mv: Math.round(n(o.mv, 0, L.TYPES[o.type].mv.length - 1, 0)), tm: Math.round(n(o.tm, 0, L.TM.length - 1, 0)), multi: Math.round(n(o.multi, 1, 4, 1)), ink: Math.round(n(o.ink, 1, 3, 2)), v: +o.v > 1 ? 2 : 1, mo: Array.isArray(o.mo) && o.mo.length === 3 ? L.motion.size(o.type).map((m, k) => Math.round(n(o.mo[k], 0, m - 1, 0))) : null, fill: o.fill !== false, duo: o.duo && hex(o.duo.fg) && hex(o.duo.bg) ? { fg: o.duo.fg, bg: o.duo.bg } : null };
     if (Object.hasOwn(L.PALS, o.palName)) r.palName = o.palName;
     if (Array.isArray(o.pal) && o.pal.length === 8 && o.pal.every(c => /^#[0-9a-f]{6}$/i.test(c))) r.pal = o.pal.slice();
-    r.p = { ...d.p }; for (const k of L.KEYS) r.p[k] = n(o.p?.[k], signed(k) ? -1 : 0, 1, d.p[k]); return r;
+    r.p = { ...d.p }; for (const k of L.KEYS) r.p[k] = n(o.p?.[k], signed(k) ? -1 : 0, 1, d.p[k]);
+    if (isTr(r.type)) { r.mo ||= d.mo.slice(); r.v = 2; r.tm = 0; r.multi = 1; r.impact = false; } return r;
   };
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { rc = clean(s.rc) || rc; favs = (s.favs || []).map(clean).filter(Boolean); bg = BGS[s.bg] ? s.bg : 0; wild = [0, 1, 2].includes(s.wild) ? s.wild : 1; } } catch { }
   let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ rc, favs, bg, wild })); } catch { } }, 300); };
 
-  $('types').innerHTML = Object.entries(L.TYPES).map(([k, t]) => `<button data-t="${k}">${t.name}</button>`).join('');
+  $('types').innerHTML = Object.entries(L.TYPES).map(([k, t], i, all) => `${t.tr && !all[i - 1][1].tr ? '<span>場面転換</span>' : ''}<button data-t="${k}">${t.name}</button>`).join('');
   const slider = k => `<label class="sl">${LABEL[k]}<input type="range" id="p-${k}" min="${signed(k) ? -100 : 0}" max="100"><output id="o-${k}"></output></label>`;
   $('sls').innerHTML = L.KEYS.filter(k => !signed(k)).map(slider).join(''); $('sls2').innerHTML = L.SIGNED.map(slider).join('');
   $('tm').innerHTML = L.TM.map((n, i) => `<option value="${i}">${n}</option>`).join('');
@@ -32,16 +34,23 @@
   $('vars').innerHTML = Array.from({ length: 8 }, (_, i) => `<button data-i="${i}" aria-label="候補${i + 1}を採用"><canvas width="160" height="160"></canvas></button>`).join('');
   const vcs = [...$('vars').querySelectorAll('canvas')].map(c => c.getContext('2d'));
 
+  let cov = null, scenes = true; // cov: 画面が全部隠れるコマの範囲。scenes: 仮の場面A・Bを敷くか
+  const cutAt = r => { const c = L.cover(r); return c ? Math.ceil((c[0] + c[1]) / 2) : -1; };
   const sheet = () => {
     const s = $('seek'), loop = L.TYPES[rc.type].loop; $('sheet').querySelectorAll('i').forEach(e => e.remove()); s.max = rc.dur - 1;
-    s.insertAdjacentHTML('beforebegin', Array.from({ length: rc.dur }, (_, f) => `<i class="${L.hold(f, rc.step, rc.dur, loop) === f ? 'k' : 'h'}${f % 6 === 5 ? ' s' : ''}"></i>`).join(''));
+    s.insertAdjacentHTML('beforebegin', Array.from({ length: rc.dur }, (_, f) => `<i class="${L.hold(f, rc.step, rc.dur, loop) === f ? 'k' : 'h'}${f % 6 === 5 ? ' s' : ''}${cov && f >= cov[0] && f <= cov[1] ? ' cv' : ''}"></i>`).join(''));
   };
   const sync = () => {
-    for (const b of $('types').children) b.setAttribute('aria-pressed', b.dataset.t === rc.type);
+    cov = L.cover(rc);
+    for (const b of $('types').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.t === rc.type);
     for (const b of $('bgs').children) b.setAttribute('aria-pressed', +b.dataset.b === bg);
     const d = rc.duo; $('left').style.setProperty('--stage', d ? d.bg : BGS[bg][1]); $('left').style.setProperty('--son', d ? '#888888' : BGS[bg][2]);
     $('bgs').hidden = $('chips').hidden = $('tonesF').hidden = !!d; $('duo').hidden = !d; if (d) { $('fg').value = d.fg; $('paper').value = d.bg; $('ink').value = rc.ink; $('fill').checked = rc.fill; }
     const T = L.TYPES[rc.type]; if ($('mv').dataset.t !== rc.type) { $('mv').dataset.t = rc.type; $('mv').innerHTML = `<option value="mo">組み合わせる(${L.motion.count(rc.type)}通り)</option><optgroup label="定番">${T.mv.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</optgroup>`; L.motion.names(rc.type).forEach((a, k) => { $('mo' + k).innerHTML = a.map((n, i) => `<option value="${i}">${n}</option>`).join(''); }); } $('mv').value = rc.mo ? 'mo' : rc.mv; $('moF').hidden = !rc.mo; if (rc.mo) rc.mo.forEach((v, k) => $('mo' + k).value = v); $('tm').value = rc.tm; $('tm').disabled = !!T.loop; $('multi').value = rc.multi; $('wild').value = wild; $('p-lift').disabled = !!T.loop;
+    const tr = isTr(rc.type), show = (id, on) => { $(id).closest('label').hidden = !on; };
+    for (const id of ['mv', 'tm', 'multi', 'impact']) show(id, !tr); if ($('fill')) show('fill', !tr); for (const k of L.KEYS) show('p-' + k, !tr || !['stretch', 'twist', 'spin', 'lift', 'erode'].includes(k));
+    ['入り方', '抜け方', '覆う長さ'].forEach((n, k) => { $('mo' + k).previousSibling.textContent = tr ? n : ['出方', '軌道', '結末'][k]; });
+    $('trF').hidden = !tr; $('scn').checked = scenes; if (tr) $('trN').textContent = `${cov[0] + 1}〜${cov[1] + 1}コマ目は画面が全部隠れます。${cutAt(rc) + 1}コマ目で場面を切り替えてください(コマ番号は1から)。`;
     for (const k of L.KEYS) { $('p-' + k).value = Math.round(rc.p[k] * 100); $('o-' + k).textContent = k === 'angle' ? Math.round(rc.p[k] * 180) + '°' : Math.round(rc.p[k] * 100); }
     $('step').value = rc.step; $('dur').value = rc.dur; $('tones').value = rc.tones; $('seed').value = rc.seed; $('impact').checked = rc.impact; $('impact').disabled = !!L.TYPES[rc.type].loop;
     $('pal').value = d ? Object.keys(L.DUOS).find(k => L.DUOS[k][0] === d.fg && L.DUOS[k][1] === d.bg) || '@duo' : L.PALS[rc.palName]?.every((c, i) => c === rc.pal[i]) ? rc.palName : ''; rc.pal.forEach((c, i) => $('c-' + i).value = c);
@@ -52,7 +61,7 @@
     if (amt < 1 && rc.mo) vars.forEach((v, i) => { v.mo = rc.mo.slice(); if (i > 2) v.mo[i % 3] = ms[i][i % 3]; }); // 近い案: 3枚は同じ動き、残りは1か所だけ変える
     vstamp = []; };
   // 種類の違う8案。2色で作業中なら、その2色のまま混ぜる
-  const mixAll = () => { const ks = Object.keys(L.TYPES).sort(() => Math.random() - .5); vars = ks.slice(0, 8).map(k => L.vary({ ...L.preset(k), duo: rc.duo, ink: rc.ink, fill: rc.fill, step: rc.step }, 1, true, wild)); vstamp = []; };
+  const mixAll = () => { let ks = Object.keys(L.TYPES).filter(k => isTr(k) === isTr(rc.type)).sort(() => Math.random() - .5); if (ks.length < 8) ks = ks.concat(ks); vars = ks.slice(0, 8).map(k => L.vary({ ...L.preset(k), duo: rc.duo, ink: rc.ink, fill: rc.fill, step: rc.step }, 1, true, wild)); vstamp = []; };
   let vstamp = [], turn = 0;
   const go = n => { push(); rc = n; clock = 0; sync(); };
 
@@ -93,8 +102,14 @@
   $('seek').oninput = e => { playing = false; frame = +e.target.value; };
   addEventListener('keydown', e => { if (e.target.matches('input,textarea,select,button') || e.ctrlKey || e.metaKey) return; if (e.code === 'Space') { e.preventDefault(); $('play').click(); } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { playing = false; frame = (frame + (e.key === 'ArrowRight' ? 1 : rc.dur - 1)) % rc.dur; } });
 
+  $('scn').onchange = e => { scenes = e.target.checked; dirty = true; };
+  // 場面転換の確認用に敷く、仮の場面AとB
+  const scene = (x, w, h, b) => { const [sky, sun, far, near, ink] = b ? ['#ffe9c7', '#ff8a5c', '#f2b48a', '#c96f5a', '#7a3040'] : ['#27406b', '#e9eef7', '#1d3157', '#13213d', '#9fb8e6'];
+    x.fillStyle = sky; x.fillRect(0, 0, w, h); x.fillStyle = sun; x.beginPath(); x.arc(w * (b ? .24 : .78), h * .3, h * .13, 0, 7); x.fill();
+    for (const [c, y, k, o] of [[far, .62, .16, 1], [near, .8, .1, 3]]) { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 24; i++) x.lineTo(w * i / 24, h * (y + k * Math.sin(i * .55 + o + (b ? 2 : 0)) * .6)); x.lineTo(w, h); x.fill(); }
+    x.fillStyle = ink; x.font = `${h * .34}px "Dela Gothic One",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(b ? 'B' : 'A', w / 2, h / 2); };
   const GAP = 8; // 1回終わるごとの空きコマ
-  const drawMain = f => { const i = $('view'), w = i.width, h = i.height; vtx.clearRect(0, 0, w, h); if (rc.duo) { vtx.fillStyle = rc.duo.bg; vtx.fillRect(0, 0, w, h); } if (f < rc.dur) vtx.drawImage(fx.render(rc, f, { w, h }), 0, 0); };
+  const drawMain = f => { const i = $('view'), w = i.width, h = i.height; vtx.clearRect(0, 0, w, h); if (isTr(rc.type) && scenes) scene(vtx, w, h, f >= cutAt(rc)); else if (rc.duo) { vtx.fillStyle = rc.duo.bg; vtx.fillRect(0, 0, w, h); } if (f < rc.dur) vtx.drawImage(fx.render(rc, f, { w, h }), 0, 0); };
   const tick = now => {
     requestAnimationFrame(tick); const dt = Math.min(.1, (now - last) / 1000); last = now; if (busy || !fx) return;
     if (playing) { clock += dt; const n = rc.dur + (L.TYPES[rc.type].loop ? 0 : GAP); frame = Math.floor(clock * 24) % n; }
@@ -103,7 +118,7 @@
     const c = Math.min(frame, rc.dur - 1), cells = $('sheet').children; if (cells[c] && !cells[c].classList.contains('on')) { $('sheet').querySelector('.on')?.classList.remove('on'); cells[c].classList.add('on'); }
     if (+$('seek').value !== c) $('seek').value = c; $('cnt').textContent = `${c + 1} / ${rc.dur}`; const lab = playing ? '停止' : '再生'; if ($('play').textContent !== lab) $('play').textContent = lab;
     let quota = 3; // 1画面更新で描く候補は3枚まで(操作を重くしない)
-    vars.forEach((_, j) => { const i = (j + turn) % 8, v = vars[i]; if (!quota) return; const lp = L.TYPES[v.type].loop, f0 = playing ? Math.floor(now / 1000 * 24 + i * 5) % (v.dur + (lp ? 0 : GAP)) : Math.round(v.dur * .28), f = f0 >= v.dur ? 999 : L.hold(f0, v.step, v.dur, lp); if (vstamp[i] === f) return; vstamp[i] = f; quota--; const x = vcs[i], page = v.duo ? v.duo.bg : ''; if (x.canvas.style.background !== page) x.canvas.style.background = page; x.clearRect(0, 0, 160, 160); if (f < v.dur) x.drawImage(fx.render(v, f, { w: 160, h: 160 }), 0, 0); }); turn = (turn + 3) % 8;
+    vars.forEach((_, j) => { const i = (j + turn) % 8, v = vars[i]; if (!quota) return; const lp = L.TYPES[v.type].loop, f0 = playing ? Math.floor(now / 1000 * 24 + i * 5) % (v.dur + (lp ? 0 : GAP)) : Math.round(v.dur * (isTr(v.type) ? .16 : .28)), f = f0 >= v.dur ? 999 : L.hold(f0, v.step, v.dur, lp); if (vstamp[i] === f) return; vstamp[i] = f; quota--; const x = vcs[i], page = v.duo ? v.duo.bg : ''; if (x.canvas.style.background !== page) x.canvas.style.background = page; x.clearRect(0, 0, 160, 160); if (f < v.dur) x.drawImage(fx.render(v, f, { w: 160, h: 160 }), 0, 0); }); turn = (turn + 3) % 8;
   };
 
   // ---- 書き出し ----
@@ -129,7 +144,7 @@
     const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, dl, true); e.setUint32(16, off, true);
     return new Blob([...parts, ...dir, e.buffer], { type: 'application/zip' });
   };
-  const jsx = (n, w, h, d) => `// After Effects: ファイル > スクリプト > スクリプトファイルを実行 で開く\n(function(){\n  var dir = File($.fileName).parent, f = new File(dir.fsName + "/png/${n}_0000.png");\n  if (!f.exists) { alert("png folder not found"); return; }\n  app.beginUndoGroup("koukaniFX");\n  var io = new ImportOptions(f); io.sequence = true;\n  var it = app.project.importFile(io);\n  it.mainSource.conformFrameRate = 24;\n  it.mainSource.alphaMode = AlphaMode.STRAIGHT;\n  var c = app.project.items.addComp("${n}", ${w}, ${h}, 1, ${d} / 24, 24);\n  c.layers.add(it); c.openInViewer();\n  app.endUndoGroup();\n})();\n`;
+  const jsx = (n, w, h, d, cut = -1) => `// After Effects: ファイル > スクリプト > スクリプトファイルを実行 で開く\n(function(){\n  var dir = File($.fileName).parent, f = new File(dir.fsName + "/png/${n}_0000.png");\n  if (!f.exists) { alert("png folder not found"); return; }\n  app.beginUndoGroup("koukaniFX");\n  var io = new ImportOptions(f); io.sequence = true;\n  var it = app.project.importFile(io);\n  it.mainSource.conformFrameRate = 24;\n  it.mainSource.alphaMode = AlphaMode.STRAIGHT;\n  var c = app.project.items.addComp("${n}", ${w}, ${h}, 1, ${d} / 24, 24);\n  var l = c.layers.add(it); c.openInViewer();${cut < 0 ? '' : `\n  l.property("ADBE Marker").setValueAtTime(${cut} / 24, new MarkerValue("CUT")); // ここで下の場面を切り替える`}\n  app.endUndoGroup();\n})();\n`;
   const why = () => '保存できませんでした。もう一度試してください。';
   const deliver = async (filename, blob) => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -146,17 +161,17 @@
   // 全コマを1枚ずつ描いて put(番号, PNG) に渡す
   const frames = async (r, w, h, put) => {
     const x = cvs(w, h).getContext('2d', { willReadFrequently: true });
-    for (let f = 0; f < r.dur; f++) { x.clearRect(0, 0, w, h); x.drawImage(fx.render(r, f, { w, h, fill: r.duo && r.fill }), 0, 0); await put(f, new Uint8Array(await (await toPng(x)).arrayBuffer())); say(`${f + 1} / ${r.dur} コマを書き出し中`); }
+    for (let f = 0; f < r.dur; f++) { x.clearRect(0, 0, w, h); x.drawImage(fx.render(r, f, { w, h, fill: r.duo && r.fill && !isTr(r.type) }), 0, 0); await put(f, new Uint8Array(await (await toPng(x)).arrayBuffer())); say(`${f + 1} / ${r.dur} コマを書き出し中`); }
   };
   const cvs = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   if ($('zip')) $('zip').onclick = run(async r => {
     const [w, h] = $('osz').value.split('x').map(Number), n = `fx_${r.type}_${r.seed}`, files = [], enc = new TextEncoder();
     await frames(r, w, h, (f, png) => files.push([`png/${n}_${String(f).padStart(4, '0')}.png`, png]));
-    files.push(['import_to_AE.jsx', enc.encode('\ufeff' + jsx(n, w, h, r.dur))], ['recipe.json', enc.encode(JSON.stringify(r, null, 1))]); return [n + '.zip', zipBlob(files)];
+    files.push(['import_to_AE.jsx', enc.encode('\ufeff' + jsx(n, w, h, r.dur, cutAt(r)))], ['recipe.json', enc.encode(JSON.stringify(r, null, 1))]); return [n + '.zip', zipBlob(files)];
   });
   if ($('spr')) $('spr').onclick = run(async r => {
     const s = 256, keys = []; for (let f = 0; f < r.dur; f++) if (r.impact || L.hold(f, r.step, r.dur, L.TYPES[r.type].loop) === f) keys.push(f);
-    const col = Math.ceil(Math.sqrt(keys.length)), c = cvs(col * s, Math.ceil(keys.length / col) * s), x = c.getContext('2d'); keys.forEach((f, i) => x.drawImage(fx.render(r, f, { w: s, h: s, fill: r.duo && r.fill }), i % col * s, (i / col | 0) * s));
+    const col = Math.ceil(Math.sqrt(keys.length)), c = cvs(col * s, Math.ceil(keys.length / col) * s), x = c.getContext('2d'); keys.forEach((f, i) => x.drawImage(fx.render(r, f, { w: s, h: s, fill: r.duo && r.fill && !isTr(r.type) }), i % col * s, (i / col | 0) * s));
     return [`fx_${r.type}_${r.seed}_${col}x${Math.ceil(keys.length / col)}.png`, await toPng(x)];
   });
 

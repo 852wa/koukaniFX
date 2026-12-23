@@ -65,6 +65,53 @@ const FXCore = (() => {
       if(l>.62&&dist>.028&&dist<.05+.02*b)c=uPal[0];}
     if(uLine>0.)c=mix(uPal[4],c,smoothstep(-.012,.012,d-T));
     o=vec4(c*a,a);}`;
+  // 場面転換: 場所ごとの「何番目に覆われるか」s を、入りの進み uA と抜けの進み uB で切り取る
+  const FS_WIPE = HEAD + NOISE + `
+  in vec2 uv;out vec4 o;uniform vec2 uWay;uniform float uAsp,uT,uA,uB,uAmp,uF,uBand,uAng,uPh,uLook,uKey,uDens,uLine,uDuo;uniform vec3 uPal[8];
+  vec3 fld(vec2 p,float k){ // s, 横方向の座標, 横方向の周期
+    float F=uF;
+    if(k<3.5){vec2 u=k<.5?vec2(1,0):k<1.5?vec2(0,1):k<2.5?vec2(0,-1):vec2(.78,.62);float c=cos(uAng),d=sin(uAng);u=vec2(u.x*c-u.y*d,u.x*d+u.y*c);
+      return vec3(.5+.5*dot(p,u)/(abs(u.x)*uAsp+abs(u.y)),dot(p,vec2(-u.y,u.x))*F,0);}
+    float r=length(p)/length(vec2(uAsp,1)),a=atan(p.y,p.x),N=floor(F*3.);
+    if(k<5.5)return vec3(k<4.5?r:1.-r,(a/6.28318+.5)*N,N);
+    if(k<6.5)return vec3(1.-abs(p.x)/uAsp,p.y*F,0);
+    if(k<7.5)return vec3(.45*r+.55*abs(fract(a/6.28318*3.+r*1.1+uPh)*2.-1.),r*F*2.,0);
+    if(k<8.5)return vec3(.5+.5*clamp(.6*sin(p.x*3.1+1.3*sin(p.y*2.3)+uPh*6.)+.6*sin(p.y*3.7+1.1*sin(p.x*1.9)+uPh*10.),-1.,1.),(p.x*.6+p.y)*F,0);
+    float s=.5+.5*p.x/uAsp;return vec3(mod(floor((p.y*.5+.5)*4.999),2.)>.5?s:1.-s,p.y*F,0);}
+  float zz(float v,float per,float k){float i=floor(v),f=v-i,j=i+1.;if(per>0.){i=mod(i,per);j=mod(j,per);}return mix(hh(ivec2(int(i),int(k))),hh(ivec2(int(j),int(k))),f);}
+  float dis(vec3 q,vec2 p,float z){ // 縁の形。必ず -1〜1 に収める(隙間なく覆うため)
+    float n;
+    if(uLook<.5){n=fbm(vec2(q.x*2.4-uT*7.+z,q.y),q.z);n=(n-.5)*3.2-.35*(gn(vec2(q.x*7.-uT*16.,q.y*2.),q.z*2.)-.5);}
+    else if(uLook<1.5)n=(gn(vec2(uT*3.+z,q.y*.5*(q.z>0.?2.:1.)),q.z)-.5)*2.6+(gn(vec2(q.x*4.-uT*4.,q.y*2.),q.z*2.)-.5)*.9;
+    else if(uLook<2.5){float a=gn(vec2(z+uT*.8,q.y),q.z);n=(gn(p*1.7+z,0.)-.5)*1.6-smoothstep(.52,.72,a)*1.1+.35;}
+    else if(uLook<3.5)n=(zz(q.y*(q.z>0.?1.:1.2),q.z,uKey+z)-.5)*1.5+(zz(q.y*3.,q.z*3.,uKey*3.+z+50.)-.5)*.8;
+    else if(uLook<4.5){float j=floor(q.y),f=q.y-j;if(q.z>0.)j=mod(j,q.z);n=hh(ivec2(int(j),int(z)))*1.3-1.+pow(abs(f-.5)*2.,.8)*.9;}
+    else n=(gn(p*3.2+uT*1.5+z,0.)-.5)*2.4;
+    return clamp(n,-1.,1.);}
+  bool e0(float k){return k>3.5&&k<8.5&&(k<5.5||k>6.5);}
+  void main(){vec2 p=(uv*2.-1.)*vec2(uAsp,1);vec3 q=fld(p,uWay.x),r=fld(p,uWay.y);q.x=clamp(q.x,0.,1.);r.x=clamp(r.x,0.,1.);if(uLook<3.5)r.x=mix(r.x,clamp((fbm(p*1.5+uPh,0.)-.3)*2.5,0.,1.),.27); // 抜けは一方向に退くだけでなく、あちこちに穴が開く
+    bool rad=e0(uWay.x)||e0(uWay.y);
+    float d1=uA-q.x-uAmp*dis(q,p,3.),d2=r.x-uB+uAmp*dis(r,p,9.),d=min(d1,d2);vec3 e=d1<d2?q:r;
+    float dr=0.; // 縁から離れて飛ぶ滴や火の粉
+    if((uLook<2.5)&&d<.02){float G=5.5+uF*.5;vec2 c=floor(p*G);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 i=c+vec2(x,y);ivec2 ii=ivec2(i);float h=hh(ii+300),R=(.08+.34*h*h)/G;if(hh(ii+900)>.25+uDens*.6)continue;vec2 m=(i+.25+.5*vec2(hh(ii+500),hh(ii+700)))/G;
+      float a=uA-clamp(fld(m,uWay.x).x,0.,1.)+uAmp+.12*h,b=clamp(fld(m,uWay.y).x,0.,1.)-uB+uAmp+.12*h;R*=smoothstep(0.,.08,min(a,b));vec2 v=p-m;if(uLook<.5)v.y*=.6;dr=max(dr,smoothstep(R,R*.8,length(v))*step(.0005,R));}}
+    vec3 sm=uPal[6];float sa=0.; // 煙: 丸い塊を重ね、いちばん手前の塊に三日月形の影をつける
+    if(uLook>4.5){float G=uF*.42,top=-1.;vec2 o2=vec2(0,(uT-.42)*.35),v=(p-o2),c=floor(v*G);float wob=(gn(v*G*1.7,0.)-.5)*.26;
+      for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 i=c+vec2(x,y);ivec2 ii=ivec2(i);float h=hh(ii+300);vec2 m=(i+.15+.7*vec2(hh(ii+500),hh(ii+700)))/G;
+        float a=uA+.34-clamp(fld(m+o2,uWay.x).x,0.,1.),b=clamp(fld(m+o2,uWay.y).x,0.,1.)-uB+.34+.14*(h-.5),R=(.56+.44*h)/G*smoothstep(0.,.24,a)*smoothstep(0.,.3,b);if(R<.004)continue;
+        vec2 e2=(v-m)/R;float l=length(e2)*(1.+wob),aa=2.*fwidth(v.x)/R;if(l>1.+aa)continue;sa=max(sa,1.-smoothstep(1.-aa,1.,l));float pr=hh(ii+1100);if(pr<top||l>1.)continue;top=pr;
+        sm=l>1.-uLine*.05/(R*G)?uPal[4]:length(e2-vec2(-.24,.32))*(1.+wob)<.88?uPal[5]:length(e2-vec2(-.09,.13))*(1.+wob)<.94?uPal[6]:uPal[7];}}
+    float w=min(fwidth(d),.012)+1e-5,al=max(smoothstep(0.,w,d),max(dr,sa));if(al<.01){o=vec4(0);return;}
+    float B=uBand*.06,L=uLine*.03,x=max(d,0.)-L,n=fbm(p*1.35+uT*.6,0.);vec3 k;
+    if(uLook<.5){vec2 g=p*1.5+uPh;g+=1.3*vec2(gn(p*1.3+uT*3.,0.),gn(p*1.3-uT*3.+7.,0.));float f=rad?fbm(g,0.):fbm(vec2(e.x*2.2-uT*7.,e.y*.38),0.),j=(f-.5)*.12;k=x<B*.6+j?uPal[3]:x<B*1.9+j?uPal[2]:f>.56?uPal[0]:f>.4?uPal[1]:uPal[2];}
+    else if(uLook<1.5){float c=abs(fbm(p*1.25+vec2(uT*1.5,-uT)+.5*n,0.)-.5);k=x<B*.45*(.5+n)?uPal[0]:x<B*1.1?uPal[1]:x<B*1.5?uPal[3]:c<.012+.02*(n-.3)?uPal[0]:c<.05?uPal[1]:n<.44?uPal[3]:uPal[2];}
+    else if(uLook<2.5){k=n>.56?uPal[3]:uPal[4];if(x>B*.45&&x<B*.45+.012*(n-.35)*4.)k=uPal[1];}
+    else if(uLook<3.5){float c=abs(zz(p.x*3.+uKey*5.,0.,uKey+7.)*.7-.35-p.y*.5+.35*sin(uKey*2.1)),g=abs(zz(p.y*3.+uKey*3.,0.,uKey+27.)*.8-.4-p.x*.4+.5*sin(uKey*1.3));k=x<B*.35?uPal[0]:x<B*.7?uPal[1]:x<B*1.2?uPal[2]:min(c,g)<.006?uPal[0]:min(c,g)<.016?uPal[1]:min(c,g)<.034?uPal[3]:uPal[4];}
+    else if(uLook<4.5){float g=gn(vec2(e.x*1.5-uT*3.,e.y*5.),e.z*5.);k=x<B*.4?uPal[3]:x<B*1.?uPal[2]:x<B*1.8?uPal[1]:g>.7?uPal[1]:uPal[0];}
+    else k=sm;
+    if(uLine>0.&&d<L&&dr<.5&&uLook<4.5)k=uPal[4];if(dr>.5&&d<=w)k=uLook<.5?uPal[2]:uLook<1.5?uPal[1]:uPal[4];
+    if(uDuo>.5)k=vec3(d>L*.6+.012||dr>.5||uLook>4.5?1.:0.); // 2色: 中は描画色で塗りつぶす
+    o=vec4(k*al,al);}`;
   const VS_SHARP = `#version 300 es
   layout(location=0) in vec4 a;layout(location=1) in vec4 col;layout(location=2) in vec2 k;uniform float uAsp;out vec2 q;out vec4 vc;out vec2 vk;
   void main(){q=a.zw;vc=col;vk=k;gl_Position=vec4(a.xy/vec2(uAsp,1),0,1);}`;
@@ -105,7 +152,7 @@ const FXCore = (() => {
     };
     const P = {
       solid: prog(VS_INST, FS_SOLID), fluid: prog(VS_INST, FS_FLUID), csolid: prog(VS_FULL, FS_CSOLID), cfluid: prog(VS_FULL, FS_CFLUID),
-      sharp: prog(VS_SHARP, FS_SHARP), blur: prog(VS_FULL, FS_BLUR), post: prog(VS_FULL, FS_POST),
+      sharp: prog(VS_SHARP, FS_SHARP), blur: prog(VS_FULL, FS_BLUR), wipe: prog(VS_FULL, FS_WIPE), post: prog(VS_FULL, FS_POST),
     };
     const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -150,10 +197,11 @@ const FXCore = (() => {
     // 2倍で描いて縮小する。4Kなど大きい画面はGPUメモリ節約のため等倍。opt: {w,h,fill(2色の背景も塗る),bg:[r,g,b,a]|null}
     function render(recipe, frame, opt) {
       const { w, h } = opt; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      const asp = w / h, SS = Math.max(w, h) > 2600 ? 1 : 2, T = targets(w * SS, h * SS), r = FXLib.build(recipe, frame);
+      const asp = w / h, SS = Math.max(w, h) > 2600 ? 1 : 2, T = targets(w * SS, h * SS), r = FXLib.build(recipe, frame, asp);
       const duo = r.duo, pal = new Float32Array(r.pal.flat()), palS = duo ? pal.slice().fill(1, 12, 15) : pal, seed = recipe.seed % 65536;
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); bind(T.scene, [0, 0, 0, 0]);
       for (const L of r.layers) {
+        if (L.kind === 'wipe') { bind(T.scene); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(P.wipe, { uSeed: seed, uAsp: asp, uT: r.t, uLine: recipe.p.line, uPal: pal, uDuo: duo ? 1 : 0, ...L.u }); full(); gl.disable(gl.BLEND); continue; }
         if (!L.data.length) continue; const data = new Float32Array(L.data);
         const base = { uSeed: seed, uAsp: asp, uT: L.t ?? r.t, uRough: recipe.p.rough, uLine: duo && L.kind === 'solid' ? Math.max(.4, recipe.p.line) : recipe.p.line, uPal: L.kind === 'solid' ? palS : pal, uMode: L.mode || 0 };
         if (L.kind === 'sharp') {
