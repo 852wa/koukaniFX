@@ -197,7 +197,7 @@ const FXCore = (() => {
     // 2倍で描いて縮小する。4Kなど大きい画面はGPUメモリ節約のため等倍。opt: {w,h,fill(2色の背景も塗る),bg:[r,g,b,a]|null}
     function render(recipe, frame, opt) {
       const { w, h } = opt; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      const asp = w / h, SS = Math.max(w, h) > 2600 ? 1 : 2, T = targets(w * SS, h * SS), r = FXLib.build(recipe, frame, asp);
+      const asp = w / h, SS = Math.max(w, h) > 2600 ? 1 : 2, T = targets(w * SS, h * SS), r = FXLib.build(recipe, frame, asp, opt.place);
       const duo = r.duo, pal = new Float32Array(r.pal.flat()), palS = duo ? pal.slice().fill(1, 12, 15) : pal, seed = recipe.seed % 65536;
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); bind(T.scene, [0, 0, 0, 0]);
       for (const L of r.layers) {

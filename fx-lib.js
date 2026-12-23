@@ -231,16 +231,16 @@ const FXLib = (() => {
   const TM = ['標準', 'タメて一気に', '一気に出て余韻', '逆再生(吸い込み)', '行って戻る', 'カクつく'];
   const warp = (t, m) => m === 1 ? (t < .35 ? t / .35 * .045 : .045 + .955 * (t - .35) / .65) : m === 2 ? Math.pow(t, .6) : m === 3 ? 1 - t : m === 4 ? .8 * (1 - Math.abs(2 * t - 1)) : m === 5 ? cl(Math.floor(t * 7) / 6.2) : t;
 
-  function build(rc, frame, asp = 16 / 9) {
+  function build(rc, frame, asp = 16 / 9, at = null) { // at: 画面上の位置と大きさ {x,y,s}
     const T = TYPES[rc.type], loop = !!T.loop, f = hold(frame, rc.step, rc.dur, loop), t0 = f / (loop ? rc.dur : Math.max(1, rc.dur - 1)), tm = loop || T.tr ? 0 : rc.tm || 0, t = warp(t0, tm);
     // 2色のときは配色を 1(描画色) と 0(背景) に置き換え、最後に実際の色を当てる
     const ink = rc.ink || 2, pal = rc.duo ? [0, 1, 2, 3, 9, 1, 2, 3].map(i => i < ink ? [1, 1, 1] : [0, 0, 0]) : tones(rc.pal, rc.tones).map(FXCore.rgb);
-    const layers = [], n = T.tr ? 1 : rc.multi || 1, V = Math.min(rc.mv || 0, (T.mv?.length || 1) - 1), M = rc.mo ? FXLib.motion : null;
+    const S0 = at?.s ?? 1, X0 = at?.x ?? 0, Y0 = at?.y ?? 0, layers = [], n = T.tr ? 1 : rc.multi || 1, V = Math.min(rc.mv || 0, (T.mv?.length || 1) - 1), M = rc.mo ? FXLib.motion : null;
     const play = (c, q, K, R, g) => M ? M.draw(rc.type, rc.mo.map((v, k) => k < 2 ? v + c : v), q, K, rc.p, R, pal, g, loop) : FX[rc.type](q, K, rc.p, R, pal, g, rc.v > 1 ? (V + c) % T.mv.length : V); // 連発は1つごとに違う動きにする
-    if (n < 2) play(0, t, kit(rc, layers, { t, loop, asp }), (i, k) => hash(rc.seed, i, k), f);
+    if (n < 2) play(0, t, kit(rc, layers, { t, loop, asp, s: S0, ox: X0, oy: Y0 }), (i, k) => hash(rc.seed, i, k), f);
     else for (let c = 0; c < n; c++) { // 連発: 位置・大きさ・時間をずらして重ねる
       const h = k => hash(rc.seed, c, 900 + k), d = loop ? 0 : c * .32 / (n - 1), q = loop ? (t + h(1)) % 1 : tm === 3 ? cl(t * (1.32) - d) : cl((t - d) / .68); if (!loop && t < d) continue;
-      play(c, q, kit(rc, layers, { t: q, loop, s: mix(.5, .72, h(2)), ox: ((c + .5) / n - .5) * 1.5 * (c % 2 ? -1 : 1) * (n > 2 ? 1 : .8) + (h(3) - .5) * .25, oy: (h(4) - .5) * .55 }), (i, k) => hash(rc.seed + c * 131, i, k), f + c * 2);
+      play(c, q, kit(rc, layers, { t: q, loop, s: S0 * mix(.5, .72, h(2)), ox: X0 + S0 * (((c + .5) / n - .5) * 1.5 * (c % 2 ? -1 : 1) * (n > 2 ? 1 : .8) + (h(3) - .5) * .25), oy: Y0 + S0 * (h(4) - .5) * .55 }), (i, k) => hash(rc.seed + c * 131, i, k), f + c * 2);
     }
     let impact = 0, shake = [0, 0];
     if (rc.impact && !loop && !T.tr) {

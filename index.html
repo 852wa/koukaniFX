@@ -58,19 +58,29 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
 @media(max-width:999px){.tabs{flex-wrap:nowrap;overflow-x:auto;padding:3px}.tabs button{min-height:44px}}
 @media(max-width:600px){header{flex-direction:column;align-items:stretch}#vars{grid-template-columns:repeat(4,minmax(0,1fr))}#sheet i.k::after{width:5px;height:5px}#cnt{display:none}}
 [hidden]{display:none!important}
-#types span{align-self:center;font-size:13px;font-weight:700;color:var(--red);padding:0 4px 0 10px;flex:none}#sheet i.cv{background:color-mix(in srgb,var(--red) 22%,transparent)}#sheet i.cv.on{background:var(--red)}
+#grip,#gmove{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;border:2px solid #fff;background:rgba(217,51,26,.9);box-shadow:0 0 0 1px rgba(0,0,0,.5);cursor:grab;touch-action:none;opacity:0;transition:opacity .15s}#grip{border-radius:4px;cursor:nwse-resize}#gline{position:absolute;height:0;border-top:1.5px dashed #fff;transform-origin:0 0;pointer-events:none;opacity:0;transition:opacity .15s;filter:drop-shadow(0 0 1px #000)}
+#stage:hover #grip,#stage:hover #gmove,#stage:hover #gline{opacity:1}@media(hover:none){#grip,#gmove{opacity:.85}#gline{opacity:.6}}#view{cursor:move;touch-action:pan-y}
+#rows{background:var(--bg);color:var(--ink);padding:0 100px 10px 16px;display:grid;gap:3px}.cel{display:flex;gap:12px;align-items:center}.cel .nm{width:104px;flex:none;min-height:26px;padding:0 6px;font-size:13px;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden}.many #play{width:104px}.trk{flex:1;height:26px;position:relative;background:var(--soft)}
+.bar{position:absolute;top:0;bottom:0;background:var(--sub);cursor:grab;touch-action:none;border-radius:3px;overflow:hidden}.bar.on{background:var(--red)}.bar b{position:absolute;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--bg);pointer-events:none}
+@media(max-width:600px){#rows{padding-right:16px}}
+#types span{align-self:center;font-size:13px;font-weight:700;color:var(--red);padding:0 4px 0 10px;flex:none}#sheet i.cv{background:rgba(217,51,26,.24)}#sheet i.cv.on{background:var(--red)}
 .two{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px;font-size:13px}.two input{display:block;width:100%;height:44px;padding:0;border:1px solid var(--line);background:none;cursor:pointer}.two input::-webkit-color-swatch-wrapper{padding:0}.two input::-webkit-color-swatch{border:0}
 </style></head><body>
 <header><h1>koukaniFX</h1><nav class="tabs" id="types" aria-label="FXの種類"></nav></header>
 <main>
 <section id="left" aria-label="撮影台">
-  <div id="stage"><canvas id="view" width="1280" height="720" role="img" aria-label="生成中のFX"></canvas><div id="msg" role="status"></div><div id="bgs" aria-label="背景色"></div></div>
+  <div id="stage"><canvas id="view" width="1280" height="720" role="img" aria-label="生成中のFX"></canvas><div id="msg" role="status"></div><div id="gline"></div><div id="gmove" title="ドラッグで移動"></div><div id="grip" title="ドラッグで大きさと角度"></div><div id="bgs" aria-label="背景色"></div></div>
   <div id="vars" aria-label="候補。押すと採用"></div>
   <div id="time"><button id="play">停止</button><div id="sheet"><input type="range" id="seek" min="0" value="0" aria-label="コマ位置"></div><div id="cnt"></div></div>
+  <div id="rows" aria-label="重ねたセル。帯を左右に動かすとタイミングが変わります" hidden></div>
 </section>
 <section id="panel" aria-label="設定">
-  <div><div class="row"><button class="hot" id="roll">ガチャを回す</button><button id="near">近い案を出す</button><button id="mixb">種類を混ぜる</button></div>
+  <div><div class="row"><button class="hot" id="roll">ガチャを回す</button><button id="near">近い案を出す</button><button id="mixb">種類を混ぜる</button><button id="stagb" hidden>演出を組む</button></div>
     <div class="row" style="margin-top:8px"><button id="undo" disabled>戻す</button><button id="reset">初期値</button><button id="keep">残す</button></div><label class="f">ガチャの幅<select id="wild"><option value="0">おとなしめ</option><option value="1">ふつう</option><option value="2">大胆</option></select></label><div id="favs" style="margin-top:8px"></div></div>
+  <div><h2>重ね</h2><label class="ck"><input type="checkbox" id="lay">FXを重ねる</label><div id="layF" hidden><label class="f" style="margin:0 0 8px">重ねる種類<select id="layK"><option value="0">同じ種類だけ</option><option value="1">別の種類も</option></select></label><p id="celNow"></p><div class="row" style="margin-top:8px"><button id="celAdd">セルを足す</button><button id="celDup">複製</button></div>
+    <div class="row" id="celBtns" style="margin-top:8px"><button id="celUp">手前へ</button><button id="celDn">奥へ</button><button id="celDel">消す</button></div>
+    <label class="f">出し始め(コマ)<input class="num" type="number" id="c-at" min="1" max="161"></label><label class="f">くり返し<input class="num" type="number" id="c-n" min="1" max="8"></label>
+    <div style="margin-top:6px"><label class="sl">横の位置<input type="range" id="c-x" min="-250" max="250"><output id="co-x"></output></label><label class="sl">縦の位置<input type="range" id="c-y" min="-150" max="150"><output id="co-y"></output></label><label class="sl">大きさ<input type="range" id="c-s" min="10" max="300"><output id="co-s"></output></label></div></div></div>
   <div><h2>動き</h2><label class="f">動きの型<select id="mv"></select></label>
       <div id="moF" hidden><label class="f">出方<select id="mo0"></select></label><label class="f">軌道<select id="mo1"></select></label><label class="f">結末<select id="mo2"></select></label></div>
       <div id="trF" hidden><p id="trN" style="margin-top:8px"></p><label class="ck"><input type="checkbox" id="scn">仮の場面A→Bを敷いて確認する</label></div>
@@ -82,12 +92,14 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
     <label class="f">尺(24fps)<input class="num" type="number" id="dur" min="8" max="96"></label>
     <label class="f" id="tonesF">塗りの段数<select id="tones"><option value="4">4段</option><option value="3">3段</option><option value="2">2段</option></select></label>
     <label class="f">乱数の種<input class="num" type="number" id="seed" min="1" max="99999"></label>
+    <label class="ck"><input type="checkbox" id="onion">停止中、前後の絵を透かす(前は赤、次は緑)</label>
     <label class="ck"><input type="checkbox" id="impact">インパクトフレームと画ブレを入れる</label>
     <label class="f">配色<select id="pal"></select></label><div class="pal" id="chips"></div><div id="duo" hidden><div class="two"><label>描画色<input type="color" id="fg"></label><label>背景色<input type="color" id="paper"></label><button id="flip">入れ替え</button></div>
       <label class="f">塗る量<select id="ink"><option value="1">少ない(線画寄り)</option><option value="2">ふつう</option><option value="3">多い(べた寄り)</option></select></label>
       <label class="ck"><input type="checkbox" id="fill">背景色も塗って書き出す(オフで透過)</label></div></div>
   <div id="ex"><h2>書き出し</h2>
     <label class="f">画面サイズ<select id="osz"><option value="512x512">512 × 512</option><option value="1080x1080">1080 × 1080</option><option value="1920x1080" selected>1920 × 1080</option></select></label>
+    <label class="ck" id="sepF" hidden><input type="checkbox" id="sep">セルごとに分けて書き出す(AEで別レイヤーになる)</label>
     <div class="row" style="margin-top:8px"><button class="hot" id="zip" data-ex>透過PNG連番</button><button id="spr" data-ex>スプライトシート</button></div>
     <p id="st" role="status"></p><p>連番のZIPには、After Effectsに読み込んでコンポを作るスクリプトも入ります。</p></div>
   <div><h2>レシピ</h2><textarea id="rec" aria-label="レシピ文字列" spellcheck="false"></textarea><div class="row"><button id="copy">コピー</button><button id="load">この文字列を読み込む</button></div></div>
@@ -95,5 +107,5 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
 </section>
 </main>
 <script src="fx-core.js"></script><script src="fx-lib.js"></script><script src="fx-more.js"></script>
-<script src="fx-motion.js"></script><script src="fx-trans.js"></script><script src="app.js"></script>
+<script src="fx-motion.js"></script><script src="fx-trans.js"></script><script src="fx-cut.js"></script><script src="app.js"></script>
 </body></html>
