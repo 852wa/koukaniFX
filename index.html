@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>koukaniFX</title>
-<meta name="description" content="アニメ作画風の2DFXを、ブラウザの計算だけで無限に生成する道具。20種・4,480通りの動き、600通りの場面転換、白黒やグリーンバックの2色配色、透過PNG連番の書き出しに対応。">
+<meta name="description" content="アニメ作画風の2DFXを、ブラウザの計算だけで無限に生成する道具。20種・4,480通りの動き、600通りの場面転換、白黒やグリーンバックの2色配色、透過PNG連番の書き出しに対応。Procedural cel-style 2D anime effects in your browser. 简体中文 / 한국어 / English.">
+<link rel="alternate" hreflang="ja" href="https://852wa.github.io/koukaniFX/?lang=ja"><link rel="alternate" hreflang="en" href="https://852wa.github.io/koukaniFX/?lang=en"><link rel="alternate" hreflang="zh-CN" href="https://852wa.github.io/koukaniFX/?lang=zh"><link rel="alternate" hreflang="ko" href="https://852wa.github.io/koukaniFX/?lang=ko"><link rel="alternate" hreflang="x-default" href="https://852wa.github.io/koukaniFX/">
 <meta property="og:title" content="koukaniFX"><meta property="og:description" content="アニメ作画風の2DFXをブラウザで無限に生成。動画生成AIは使っていません。">
 <meta property="og:type" content="website"><meta property="og:url" content="https://852wa.github.io/koukaniFX/"><meta property="og:image" content="https://852wa.github.io/koukaniFX/media/cover.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="media/icon.svg">
@@ -51,7 +52,7 @@ select,.num{width:100%;height:44px;font-size:16px;border:1.5px solid var(--line)
 .ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px}.ck input{width:20px;height:20px;accent-color:var(--red);flex:none}
 textarea{width:100%;height:64px;font-size:16px;border:1.5px solid var(--line);border-radius:4px;background:var(--bg);padding:8px;resize:vertical}
 #favs{display:flex;gap:6px;overflow-x:auto;margin-top:8px}#favs button{flex:none;width:68px;height:68px;padding:0;overflow:hidden;background:#1c1a2e}#favs canvas{width:100%;display:block}
-#favs:empty::before{content:"「残す」を押すと、ここに並びます。";font-size:14px;color:var(--sub)}
+#favs:empty::before{content:attr(data-empty);font-size:14px;color:var(--sub)}
 p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21px;color:var(--ink)}
 @media(min-width:1000px){body{overflow:hidden;display:flex;flex-direction:column}main{flex:1;min-height:0}#panel{overflow-y:auto}#left{overflow:hidden}}
 @media(max-width:999px){main{grid-template-columns:minmax(0,1fr)}#panel{border-left:0;border-top:1.5px solid var(--ink);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:22px}#view{width:min(100%,calc(56vh*var(--ar,1.7778)))}header{gap:12px}#stage{min-height:0}}
@@ -63,10 +64,11 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
 #rows{background:var(--bg);color:var(--ink);padding:0 100px 10px 16px;display:grid;gap:3px}.cel{display:flex;gap:12px;align-items:center}.cel .nm{width:104px;flex:none;min-height:26px;padding:0 6px;font-size:13px;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden}.many #play{width:104px}.trk{flex:1;height:26px;position:relative;background:var(--soft)}
 .bar{position:absolute;top:0;bottom:0;background:var(--sub);cursor:grab;touch-action:none;border-radius:3px;overflow:hidden}.bar.on{background:var(--red)}.bar b{position:absolute;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--bg);pointer-events:none}
 @media(max-width:600px){#rows{padding-right:16px}}
+html:lang(zh) body,html:lang(zh) h2{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}html:lang(ko) body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}#lang{width:auto;height:36px;font-size:14px;margin-left:auto;flex:none;align-self:flex-start}@media(max-width:600px){header{position:relative}#lang{position:absolute;right:16px;top:8px}}
 #types span{align-self:center;font-size:13px;font-weight:700;color:var(--red);padding:0 4px 0 10px;flex:none}#sheet i.cv{background:rgba(217,51,26,.24)}#sheet i.cv.on{background:var(--red)}
 .two{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px;font-size:13px}.two input{display:block;width:100%;height:44px;padding:0;border:1px solid var(--line);background:none;cursor:pointer}.two input::-webkit-color-swatch-wrapper{padding:0}.two input::-webkit-color-swatch{border:0}
 </style></head><body>
-<header><h1>koukaniFX</h1><nav class="tabs" id="types" aria-label="FXの種類"></nav></header>
+<header><h1>koukaniFX</h1><nav class="tabs" id="types" aria-label="FXの種類"></nav><select id="lang" aria-label="表示言語" data-raw></select></header>
 <main>
 <section id="left" aria-label="撮影台">
   <div id="stage"><canvas id="view" width="1280" height="720" role="img" aria-label="生成中のFX"></canvas><div id="msg" role="status"></div><div id="gline"></div><div id="gmove" title="ドラッグで移動"></div><div id="grip" title="ドラッグで大きさと角度"></div><div id="bgs" aria-label="背景色"></div></div>
@@ -76,7 +78,7 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
 </section>
 <section id="panel" aria-label="設定">
   <div><div class="row"><button class="hot" id="roll">ガチャを回す</button><button id="near">近い案を出す</button><button id="mixb">種類を混ぜる</button><button id="stagb" hidden>演出を組む</button></div>
-    <div class="row" style="margin-top:8px"><button id="undo" disabled>戻す</button><button id="reset">初期値</button><button id="keep">残す</button></div><label class="f">ガチャの幅<select id="wild"><option value="0">おとなしめ</option><option value="1">ふつう</option><option value="2">大胆</option></select></label><div id="favs" style="margin-top:8px"></div></div>
+    <div class="row" style="margin-top:8px"><button id="undo" disabled>戻す</button><button id="reset">初期値</button><button id="keep">残す</button></div><label class="f">ガチャの幅<select id="wild"><option value="0">おとなしめ</option><option value="1">ふつう</option><option value="2">大胆</option></select></label><div id="favs" data-empty="「残す」を押すと、ここに並びます。" style="margin-top:8px"></div></div>
   <div><h2>重ね</h2><label class="ck"><input type="checkbox" id="lay">FXを重ねる</label><div id="layF" hidden><label class="f" style="margin:0 0 8px">重ねる種類<select id="layK"><option value="0">同じ種類だけ</option><option value="1">別の種類も</option></select></label><p id="celNow"></p><div class="row" style="margin-top:8px"><button id="celAdd">セルを足す</button><button id="celDup">複製</button></div>
     <div class="row" id="celBtns" style="margin-top:8px"><button id="celUp">手前へ</button><button id="celDn">奥へ</button><button id="celDel">消す</button></div>
     <label class="f">出し始め(コマ)<input class="num" type="number" id="c-at" min="1" max="161"></label><label class="f">くり返し<input class="num" type="number" id="c-n" min="1" max="8"></label>
@@ -107,5 +109,5 @@ p{margin:0;font-size:14px;color:var(--sub)}a{color:var(--red)}#st{min-height:21p
 </section>
 </main>
 <script src="fx-core.js"></script><script src="fx-lib.js"></script><script src="fx-more.js"></script>
-<script src="fx-motion.js"></script><script src="fx-trans.js"></script><script src="fx-cut.js"></script><script src="app.js"></script>
+<script src="fx-motion.js"></script><script src="fx-trans.js"></script><script src="fx-cut.js"></script><script src="i18n.js"></script><script src="app.js"></script>
 </body></html>

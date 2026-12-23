@@ -1,5 +1,7 @@
 # koukaniFX
 
+日本語 ・ [English](README.en.md) ・ [简体中文](README.zh-CN.md) ・ [한국어](README.ko.md)
+
 アニメ作画風の2Dエフェクト(爆発・炎・水・雷・斬撃など)を、ブラウザの計算だけで無限に生成する道具です。動画生成AIや画像素材は使っていません。
 
 **[ブラウザで開く](https://852wa.github.io/koukaniFX/)** ・ **[サンプル動画(70秒)](https://852wa.github.io/koukaniFX/media/demo.mp4)**
@@ -19,6 +21,7 @@
 - **時間と変形**: コマ打ち(1・2・3コマ、ツメ)、時間の流れ、連発、ねじれ、回転、インパクトフレーム
 - **書き出し**: 透過PNG連番(最大1920×1080、24fps)のZIP(After Effectsへの読み込みスクリプト付き。セルごとの分割も可)、スプライトシート(各絵を何コマ見せるかを書いたJSON付き)
 - **レシピ**: 設定を文字列でコピーし、同じ絵をいつでも再現
+- **表示言語**: 日本語・英語・中国語(簡体字)・韓国語。初めはブラウザの言語に合わせ、右上で切り替えられる
 
 WebGL2が動くブラウザが必要です。処理はすべて手元のブラウザで行い、作った絵や設定をどこかへ送ることはありません(文字表示のためGoogle Fontsを読み込みます)。
 
@@ -34,6 +37,7 @@ WebGL2が動くブラウザが必要です。処理はすべて手元のブラ�
 | `fx-motion.js` | 動きの組み立て。出方16・軌道14・結末7の運動と、FXごとの描き方 |
 | `fx-trans.js` | 場面転換。覆い方と抜け方の組み立て |
 | `fx-cut.js` | セルの重ねと、演出の段取り |
+| `i18n.js` | 表示言語の対訳表と切り替え |
 | `app.js` | 操作画面と書き出し |
 
 ## ライセンス
@@ -41,7 +45,3 @@ WebGL2が動くブラウザが必要です。処理はすべて手元のブラ�
 プログラムは [Apache License 2.0](LICENSE) です。
 
 このツールで書き出した画像や動画にはライセンスはかかりません。商用も含めて自由に使えます。クレジットも不要です。
-
-## English
-
-koukaniFX generates cel-style 2D anime effects procedurally in the browser: 20 effects, 4,480 composed motions, 600 full-screen transitions, multi-cel staging on a timesheet, two-tone palettes, and transparent PNG sequence export. No generative AI video, no image assets. Code is Apache-2.0; anything you export is yours to use freely.
